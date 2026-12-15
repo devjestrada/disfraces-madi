@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-15
+
+### Added
+- Botón **"Cargar con IA"** en la galería de cada disfraz: permite elegir varias fotos de la galería del celular o del computador (hasta 10 por lote) y las edita con la IA con el mismo flujo de "Tomar foto" (fondo de estudio, 3:4, 800 × 1067 px). Se editan de a 2 en paralelo; cada foto se compara con su original y se aprueba, regenera (hasta 3 veces) o descarta, y solo las aprobadas se guardan en la galería. Si se alcanza el límite de 20 ediciones por hora, las fotos ya editadas se pueden guardar y las demás quedan pendientes. Al salir con fotos editadas sin guardar se pide confirmación.
+
+### Changed
+- La revisión de la foto editada (vista "Editada / Original", espera y regeneraciones) es ahora un componente compartido entre "Nuevo disfraz desde foto" y "Cargar con IA", sin cambios para quien usa el asistente.
+
 ## [0.18.1] - 2026-12-15
 
 ### Changed
