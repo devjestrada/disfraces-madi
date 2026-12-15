@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail, Phone, MapPin, Clock, Heart } from 'lucide-react';
+import { Mail, Phone, MapPin, Clock, Heart, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { usePublicData } from '../context/PublicDataContext';
 import { trackWhatsAppClick } from '../services/trackingService';
@@ -115,9 +115,19 @@ export default function Footer() {
 
         {/* Bottom Bar */}
         <div className="mt-12 pt-8 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4" id="footer-bottom-bar">
-          <p className="text-xs text-[#fff8f5]/50 text-center sm:text-left">
-            &copy; {new Date().getFullYear()} Disfraces Madi. Todos los derechos reservados. Barranquilla, Colombia.
-          </p>
+          <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-4">
+            <p className="text-xs text-[#fff8f5]/50 text-center sm:text-left">
+              &copy; {new Date().getFullYear()} Disfraces Madi. Todos los derechos reservados. Barranquilla, Colombia.
+            </p>
+            <Link
+              to="/admin"
+              id="footer-link-admin"
+              className="inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 rounded text-xs text-[#fff8f5]/50 transition-colors hover:text-[#fdc003] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fdc003]"
+            >
+              <User className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Acceso administrativo</span>
+            </Link>
+          </div>
           <div className="flex items-center text-xs text-[#fff8f5]/50 space-x-1">
             <span>Hecho con amor y pasión por la tradición</span>
             <Heart className="h-3.5 w-3.5 text-[#a8001a] fill-[#a8001a]" />
