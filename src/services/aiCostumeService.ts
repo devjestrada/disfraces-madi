@@ -29,16 +29,27 @@ export interface AiCostumeDraft {
   extracted: ExtractedCostumeData | null;
 }
 
+/** La Edge Function respondió 429: se alcanzó el límite de usos por hora del admin. */
+export class AiLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AiLimitError';
+  }
+}
+
 async function toFriendlyError(error: unknown, fallback: string): Promise<Error> {
   if (error instanceof FunctionsHttpError) {
+    const status = (error.context as Response | undefined)?.status;
+    let message = fallback;
     try {
       const body = await error.context.json();
       if (body && typeof body.error === 'string') {
-        return new Error(body.error);
+        message = body.error;
       }
     } catch {
       // La respuesta no era JSON: usar el mensaje genérico.
     }
+    return status === 429 ? new AiLimitError(message) : new Error(message);
   }
   return new Error(fallback);
 }
@@ -52,7 +63,10 @@ function base64ToBlob(base64: string, mimeType: string): Blob {
   return new Blob([bytes], { type: mimeType });
 }
 
-/** Envía la foto a la Edge Function `edit-costume-photo` y devuelve la foto de catálogo (800 × 1067). */
+/**
+ * Envía la foto a la Edge Function `edit-costume-photo` y devuelve la foto de catálogo (800 × 1067).
+ * Si se alcanzó el límite por hora, lanza `AiLimitError`.
+ */
 export async function editCostumePhoto(photo: File): Promise<File> {
   const body = new FormData();
   body.append('image', photo, photo.name);
