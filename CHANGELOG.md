@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-15
+
+### Changed
+- En el catálogo, la tarjeta **"Precio de referencia, confirmado en tu visita"** (con su botón "Agendar por WhatsApp") pasa de estar encima de la grilla al final del catálogo, para que los disfraces se vean primero. Se muestra también debajo del mensaje "No se encontraron disfraces".
+
 ## [0.18.0] - 2026-12-15
 
 ### Changed
