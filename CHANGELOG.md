@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-15
+
+### Changed
+- El acceso administrativo sale del menú principal (escritorio y celular) y pasa a la barra inferior del footer como un link discreto, **"Acceso administrativo"**, junto al copyright. La ruta `/admin` y el acceso por `#admin` no cambian.
+
 ## [0.17.1] - 2026-11-12
 
 ### Fixed
