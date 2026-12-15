@@ -310,29 +310,6 @@ export default function Catalogo({ costumes }: CatalogoProps) {
               )}
             </div>
 
-            {/* Presupuesto Adaptable Notice Card */}
-            <div className="bg-[#a8001a]/5 border border-[#a8001a]/20 p-5 rounded-2xl flex flex-col md:flex-row items-start md:items-center gap-4 text-xs sm:text-sm text-[#1e1b18] leading-relaxed" id="presupuesto-notice-banner">
-              <div className="bg-[#a8001a]/10 text-[#a8001a] p-2 rounded-full shrink-0">
-                <Sparkles className="h-5 w-5 text-[#fdc003]" />
-              </div>
-              <div className="space-y-1.5 flex-1">
-                <p className="font-bold text-[#a8001a] text-sm font-serif">Precio de referencia, confirmado en tu visita</p>
-                <p className="text-[#1e1b18]/75">
-                  Los precios de cada disfraz son de referencia. Agenda tu visita de fitting para probarte la pieza y confirmar los detalles finales antes de tu alquiler. <span className="font-semibold text-[#a8001a]">¡Escríbenos por WhatsApp para verificar disponibilidad y agendar tu cita!</span>
-                </p>
-              </div>
-              <a
-                href={`https://wa.me/${contactInfo.whatsapp}?text=${encodeURIComponent('Hola Sra. Madi, vi el catálogo y me gustaría solicitar disponibilidad para agendar una cita de fitting presencial.')}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => trackWhatsAppClick({ source: 'catalog' })}
-                className="bg-[#25d366] hover:bg-[#20ba5a] text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-sm"
-              >
-                <WhatsAppIcon className="h-4 w-4 text-white" />
-                <span>Agendar por WhatsApp</span>
-              </a>
-            </div>
-
             {filteredCostumes.length === 0 ? (
               /* Empty Search / Filters state */
               <div className="bg-white rounded-3xl p-16 text-center border border-[#a8001a]/10 shadow-sm space-y-4">
@@ -429,6 +406,29 @@ export default function Catalogo({ costumes }: CatalogoProps) {
                 })}
               </div>
             )}
+
+            {/* Presupuesto Adaptable Notice Card */}
+            <div className="bg-[#a8001a]/5 border border-[#a8001a]/20 p-5 rounded-2xl flex flex-col md:flex-row items-start md:items-center gap-4 text-xs sm:text-sm text-[#1e1b18] leading-relaxed" id="presupuesto-notice-banner">
+              <div className="bg-[#a8001a]/10 text-[#a8001a] p-2 rounded-full shrink-0">
+                <Sparkles className="h-5 w-5 text-[#fdc003]" />
+              </div>
+              <div className="space-y-1.5 flex-1">
+                <p className="font-bold text-[#a8001a] text-sm font-serif">Precio de referencia, confirmado en tu visita</p>
+                <p className="text-[#1e1b18]/75">
+                  Los precios de cada disfraz son de referencia. Agenda tu visita de fitting para probarte la pieza y confirmar los detalles finales antes de tu alquiler. <span className="font-semibold text-[#a8001a]">¡Escríbenos por WhatsApp para verificar disponibilidad y agendar tu cita!</span>
+                </p>
+              </div>
+              <a
+                href={`https://wa.me/${contactInfo.whatsapp}?text=${encodeURIComponent('Hola Sra. Madi, vi el catálogo y me gustaría solicitar disponibilidad para agendar una cita de fitting presencial.')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackWhatsAppClick({ source: 'catalog' })}
+                className="bg-[#25d366] hover:bg-[#20ba5a] text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-sm"
+              >
+                <WhatsAppIcon className="h-4 w-4 text-white" />
+                <span>Agendar por WhatsApp</span>
+              </a>
+            </div>
           </main>
         </div>
       </div>
