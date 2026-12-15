@@ -1,24 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, Check, ImagePlus, RefreshCw, X } from 'lucide-react';
-import { editCostumePhoto, extractCostumeData, type AiCostumeDraft } from '../../services/aiCostumeService';
+import EditarFotoConIa from '../../components/admin/EditarFotoConIa';
+import { useAiPhotoEdit } from '../../hooks/useAiPhotoEdit';
+import { useObjectUrl } from '../../hooks/useObjectUrl';
+import { extractCostumeData, type AiCostumeDraft } from '../../services/aiCostumeService';
 import { prepareImageForAi } from '../../utils/imageOptimization';
-
-/** 1 edición inicial + 3 regeneraciones (spec crear_disfraz_desde_foto). */
-const MAX_EDITS_PER_PHOTO = 4;
 
 type Step = 'foto' | 'editar' | 'descripcion';
 
 interface CrearDesdeFotoProps {
   onCancel: () => void;
   onComplete: (draft: AiCostumeDraft) => void;
-}
-
-function useObjectUrl(file: File | null) {
-  const url = useMemo(() => (file ? URL.createObjectURL(file) : ''), [file]);
-  useEffect(() => () => {
-    if (url) URL.revokeObjectURL(url);
-  }, [url]);
-  return url;
 }
 
 const STEPS: Array<{ id: Step; label: string }> = [
@@ -30,18 +22,13 @@ const STEPS: Array<{ id: Step; label: string }> = [
 export default function CrearDesdeFoto({ onCancel, onComplete }: CrearDesdeFotoProps) {
   const [step, setStep] = useState<Step>('foto');
   const [original, setOriginal] = useState<File | null>(null);
-  const [edited, setEdited] = useState<File | null>(null);
-  const [editsDone, setEditsDone] = useState(0);
   const [isPreparing, setIsPreparing] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
   const [isExtracting, setIsExtracting] = useState(false);
   const [error, setError] = useState('');
-  const [showOriginal, setShowOriginal] = useState(false);
   const [description, setDescription] = useState('');
+  const photoEdit = useAiPhotoEdit();
+  const { edited, isEditing } = photoEdit;
   const isMounted = useRef(true);
-
-  const originalUrl = useObjectUrl(original);
-  const editedUrl = useObjectUrl(edited);
 
   useEffect(() => {
     isMounted.current = true;
@@ -49,6 +36,9 @@ export default function CrearDesdeFoto({ onCancel, onComplete }: CrearDesdeFotoP
       isMounted.current = false;
     };
   }, []);
+
+  const originalUrl = useObjectUrl(original);
+  const editedUrl = useObjectUrl(edited);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -60,23 +50,6 @@ export default function CrearDesdeFoto({ onCancel, onComplete }: CrearDesdeFotoP
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onCancel, isEditing, isExtracting]);
 
-  const runEdit = async (photo: File) => {
-    setIsEditing(true);
-    setError('');
-    setShowOriginal(false);
-    try {
-      const result = await editCostumePhoto(photo);
-      if (!isMounted.current) return;
-      setEdited(result);
-      setEditsDone((count) => count + 1);
-    } catch (editError) {
-      if (!isMounted.current) return;
-      setError(editError instanceof Error ? editError.message : String(editError));
-    } finally {
-      if (isMounted.current) setIsEditing(false);
-    }
-  };
-
   const handleSelectPhoto = async (files: FileList | null) => {
     const file = files?.[0];
     if (!file) return;
@@ -85,10 +58,9 @@ export default function CrearDesdeFoto({ onCancel, onComplete }: CrearDesdeFotoP
     try {
       const prepared = await prepareImageForAi(file);
       setOriginal(prepared);
-      setEdited(null);
-      setEditsDone(0);
+      photoEdit.reset();
       setStep('editar');
-      void runEdit(prepared);
+      void photoEdit.runEdit(prepared);
     } catch {
       setError('No pudimos leer esa foto. Intenta con otra o tómala de nuevo.');
     } finally {
@@ -98,8 +70,7 @@ export default function CrearDesdeFoto({ onCancel, onComplete }: CrearDesdeFotoP
 
   const restart = () => {
     setOriginal(null);
-    setEdited(null);
-    setEditsDone(0);
+    photoEdit.reset();
     setError('');
     setStep('foto');
   };
@@ -120,9 +91,9 @@ export default function CrearDesdeFoto({ onCancel, onComplete }: CrearDesdeFotoP
     }
   };
 
-  const regenerationsLeft = Math.max(0, MAX_EDITS_PER_PHOTO - editsDone);
   const currentIndex = STEPS.findIndex((item) => item.id === step);
   const isBusy = isPreparing || isEditing || isExtracting;
+  const shownError = error || photoEdit.error;
 
   return (
     <div
@@ -167,9 +138,9 @@ export default function CrearDesdeFoto({ onCancel, onComplete }: CrearDesdeFotoP
           </button>
         </header>
 
-        {error ? (
+        {shownError ? (
           <div role="alert" className="mt-5 rounded-xl border border-[#B3261E]/30 bg-[#FDECEA] p-4 text-sm font-medium text-[#8C1D18]">
-            {error}
+            {shownError}
           </div>
         ) : null}
 
@@ -224,46 +195,19 @@ export default function CrearDesdeFoto({ onCancel, onComplete }: CrearDesdeFotoP
 
         {step === 'editar' ? (
           <section className="mt-6 space-y-4" aria-label="Edición de la foto" aria-busy={isEditing}>
-            <div className="relative mx-auto aspect-[3/4] w-full max-w-sm overflow-hidden rounded-2xl border border-[#1A1418]/10 bg-[#E8E8E8]">
-              {(showOriginal || !editedUrl) && originalUrl ? (
-                <img src={originalUrl} alt="Foto original del disfraz" className="h-full w-full object-contain" />
-              ) : null}
-              {!showOriginal && editedUrl ? (
-                <img src={editedUrl} alt="Foto del disfraz editada con fondo de estudio" className="h-full w-full object-contain" />
-              ) : null}
-              {isEditing ? (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#FFF8F5]/85 px-6 text-center">
-                  <RefreshCw size={28} strokeWidth={1.75} aria-hidden="true" className="animate-spin text-[#A8001A]" />
-                  <p className="text-base font-medium text-[#1A1418]">Estamos dejando tu foto lista para el catálogo...</p>
-                  <p className="text-sm text-[#5C5257]">Puede tardar hasta un par de minutos. No cierres esta pantalla.</p>
-                </div>
-              ) : null}
-            </div>
-
-            {edited && !isEditing ? (
-              <>
-                <div role="group" aria-label="Ver foto" className="mx-auto flex w-fit rounded-lg border border-[#1A1418]/20 p-1">
-                  {[
-                    { label: 'Editada', value: false },
-                    { label: 'Original', value: true },
-                  ].map((option) => (
-                    <button
-                      key={option.label}
-                      type="button"
-                      aria-pressed={showOriginal === option.value}
-                      onClick={() => setShowOriginal(option.value)}
-                      className={`min-h-10 rounded-md px-4 text-sm font-medium ${
-                        showOriginal === option.value ? 'bg-[#A8001A] text-[#FFF8F5]' : 'text-[#1A1418]'
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
+            <EditarFotoConIa
+              originalUrl={originalUrl}
+              editedUrl={editedUrl}
+              busy={isEditing ? 'editing' : null}
+              regenerationsLeft={photoEdit.regenerationsLeft}
+              onRegenerate={() => original && void photoEdit.runEdit(original)}
+              onRetry={original ? () => void photoEdit.runEdit(original) : undefined}
+              primaryAction={
                 <button
                   type="button"
                   onClick={() => {
                     setError('');
+                    photoEdit.setError('');
                     setStep('descripcion');
                   }}
                   className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#A8001A] text-base font-medium text-[#FFF8F5] transition-colors duration-150 ease-out hover:bg-[#860015]"
@@ -271,37 +215,8 @@ export default function CrearDesdeFoto({ onCancel, onComplete }: CrearDesdeFotoP
                   <Check size={20} strokeWidth={1.75} aria-hidden="true" />
                   Usar esta foto
                 </button>
-                {regenerationsLeft > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => original && void runEdit(original)}
-                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#1A1418]/20 bg-white text-base font-medium text-[#1A1418]"
-                  >
-                    <RefreshCw size={20} strokeWidth={1.75} aria-hidden="true" />
-                    Regenerar ({regenerationsLeft} {regenerationsLeft === 1 ? 'intento' : 'intentos'})
-                  </button>
-                ) : (
-                  <p className="text-center text-sm leading-[1.6] text-[#5C5257]">
-                    Ya regeneraste 3 veces. Si todavía no te convence, prueba con otra foto.
-                  </p>
-                )}
-              </>
-            ) : null}
-
-            {!isEditing && (!edited || error) ? (
-              <div className="flex flex-col gap-3">
-                {!edited && original ? (
-                  <button
-                    type="button"
-                    onClick={() => void runEdit(original)}
-                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#A8001A] text-base font-medium text-[#FFF8F5]"
-                  >
-                    <RefreshCw size={20} strokeWidth={1.75} aria-hidden="true" />
-                    Intentar de nuevo
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
+              }
+            />
 
             {!isEditing ? (
               <button

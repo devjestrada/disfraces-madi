@@ -60,6 +60,7 @@ import {
   Palette,
   Settings,
   Shirt,
+  Sparkles,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -67,6 +68,7 @@ import {
 const InsightsSection = lazy(() => import('./admin/InsightsSection'));
 const ResumenSection = lazy(() => import('./admin/ResumenSection'));
 const CrearDesdeFoto = lazy(() => import('./admin/CrearDesdeFoto'));
+const CargarConIaLote = lazy(() => import('./admin/CargarConIaLote'));
 const InstagramSection = lazy(() => import('./admin/instagram/InstagramSection'));
 
 type AdminSection = 'resumen' | 'disfraces' | 'insights' | 'instagram' | 'telas-accesorios' | 'configuracion';
@@ -195,6 +197,8 @@ export default function Admin() {
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [activeSection, setActiveSection] = useState<AdminSection>('resumen');
   const [showPhotoWizard, setShowPhotoWizard] = useState(false);
+  /** Fotos elegidas con "Cargar con IA"; mientras no es null, el modal del lote está abierto. */
+  const [aiBatchFiles, setAiBatchFiles] = useState<File[] | null>(null);
   const [instagramTab, setInstagramTab] = useState<'calendario' | 'campanas' | 'reglas' | 'conexion' | undefined>(undefined);
   const validatedAdminIdRef = useRef<string | null>(null);
   const [pendingPrefill, setPendingPrefill] = useState<AiCostumeDraft | null>(null);
@@ -1225,12 +1229,18 @@ export default function Admin() {
     }
   };
 
-  const handleUploadImages = async (files: FileList | null) => {
-    if (!selectedCostumeId || !files || files.length === 0) {
-      return;
+  /**
+   * Sube archivos a la galería del disfraz seleccionado con la cola de subida (estado por archivo).
+   * Devuelve, en el mismo orden, si cada archivo quedó guardado.
+   */
+  const uploadFilesToGallery = async (fileArray: File[]) => {
+    const results: boolean[] = fileArray.map(() => false);
+    const failures: string[] = [];
+    if (!selectedCostumeId || fileArray.length === 0) {
+      return { results, successCount: 0, failures };
     }
 
-    const fileArray = Array.from(files);
+    const costumeId = selectedCostumeId;
     const queue: UploadQueueItem[] = fileArray.map((file) => ({
       id: crypto.randomUUID(),
       name: file.name,
@@ -1248,7 +1258,6 @@ export default function Admin() {
 
     let nextIndex = 0;
     let successCount = 0;
-    const failures: string[] = [];
 
     const worker = async () => {
       while (nextIndex < fileArray.length) {
@@ -1259,11 +1268,12 @@ export default function Admin() {
 
         updateQueueItem(item.id, { status: 'uploading' });
         try {
-          await uploadCostumeImage(selectedCostumeId, file, {
+          await uploadCostumeImage(costumeId, file, {
             makePrimary: !hadPrimaryAlready && currentIndex === 0,
             altText: form.name,
           });
           updateQueueItem(item.id, { status: 'done' });
+          results[currentIndex] = true;
           successCount += 1;
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -1277,8 +1287,19 @@ export default function Admin() {
       Array.from({ length: Math.min(UPLOAD_CONCURRENCY, fileArray.length) }, () => worker())
     );
 
-    await loadImages(selectedCostumeId);
+    await loadImages(costumeId);
     setIsUploadingImages(false);
+
+    return { results, successCount, failures };
+  };
+
+  const handleUploadImages = async (files: FileList | null) => {
+    if (!selectedCostumeId || !files || files.length === 0) {
+      return;
+    }
+
+    const fileArray = Array.from(files);
+    const { successCount, failures } = await uploadFilesToGallery(fileArray);
 
     if (failures.length === 0) {
       notify(`${successCount} de ${fileArray.length} imagenes cargadas correctamente.`);
@@ -1288,6 +1309,32 @@ export default function Admin() {
         'error'
       );
     }
+  };
+
+  const handleSelectAiBatch = (files: FileList | null) => {
+    if (!selectedCostumeId || !files || files.length === 0) {
+      return;
+    }
+    setAiBatchFiles(Array.from(files));
+  };
+
+  /** Guarda las fotos aprobadas en "Cargar con IA"; si todas se guardan, cierra el modal. */
+  const handleSaveAiBatch = async (files: File[]) => {
+    const named = files.map(
+      (file, index) => new File([file], `foto-ia-${index + 1}.jpg`, { type: file.type })
+    );
+    const { results, successCount, failures } = await uploadFilesToGallery(named);
+    if (failures.length === 0) {
+      setAiBatchFiles(null);
+      notify(
+        successCount === 1
+          ? '1 foto editada con IA agregada a la galería.'
+          : `${successCount} fotos editadas con IA agregadas a la galería.`
+      );
+    } else {
+      notify(`Se guardaron ${successCount} de ${files.length} fotos. Fallaron: ${failures.join('; ')}`, 'error');
+    }
+    return results;
   };
 
   const handleSetPrimary = async (imageId: string) => {
@@ -1515,6 +1562,16 @@ export default function Admin() {
           {showPhotoWizard ? (
             <Suspense fallback={null}>
               <CrearDesdeFoto onCancel={() => setShowPhotoWizard(false)} onComplete={handleAiDraftComplete} />
+            </Suspense>
+          ) : null}
+
+          {aiBatchFiles ? (
+            <Suspense fallback={null}>
+              <CargarConIaLote
+                files={aiBatchFiles}
+                onCancel={() => setAiBatchFiles(null)}
+                onSave={handleSaveAiBatch}
+              />
             </Suspense>
           ) : null}
 
@@ -2109,17 +2166,41 @@ export default function Admin() {
             <section className="rounded-2xl border border-[#1A1418]/10 bg-white p-5 shadow-sm">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="font-serif text-2xl text-[#1A1418]">Galeria de imagenes</h2>
-                <label className="rounded-lg bg-[#1A1418] px-3 py-2 text-xs font-semibold text-white">
-                  Cargar imagenes
-                  <input
-                    type="file"
-                    className="hidden"
-                    accept="image/jpeg,image/png,image/webp"
-                    multiple
-                    disabled={!selectedCostumeId || isUploadingImages}
-                    onChange={(event) => handleUploadImages(event.target.files)}
-                  />
-                </label>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <label
+                    className={`flex items-center gap-1.5 rounded-lg border border-[#A8001A] bg-white px-3 py-2 text-xs font-semibold text-[#A8001A] ${
+                      !selectedCostumeId || isUploadingImages || aiBatchFiles
+                        ? 'pointer-events-none opacity-50'
+                        : 'cursor-pointer hover:bg-[#A8001A]/5'
+                    }`}
+                    title="Elige varias fotos y la IA las deja con el fondo de estudio del catálogo"
+                  >
+                    <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+                    Cargar con IA
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept="image/*"
+                      multiple
+                      disabled={!selectedCostumeId || isUploadingImages || Boolean(aiBatchFiles)}
+                      onChange={(event) => {
+                        handleSelectAiBatch(event.target.files);
+                        event.target.value = '';
+                      }}
+                    />
+                  </label>
+                  <label className="rounded-lg bg-[#1A1418] px-3 py-2 text-xs font-semibold text-white">
+                    Cargar imagenes
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      disabled={!selectedCostumeId || isUploadingImages}
+                      onChange={(event) => handleUploadImages(event.target.files)}
+                    />
+                  </label>
+                </div>
               </div>
 
               {!selectedCostumeId ? (
